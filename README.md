@@ -16,7 +16,7 @@ CI ตรวจ `yamllint`, `docker compose config` และ `trivy` (config + 
 - **`inspire-icm.env`** เก็บรหัส DB ห้ามนำขึ้น git และควรตั้ง `chmod 600` บน host ให้สร้างจาก `inspire-icm.env.example`
 - **ต้องเริ่ม License Manager และ DB ก่อน ICM** และห้าม restart หรือแตะ container LM จากโปรเจ็คนี้
 - **Container รันแบบ non-root (uid 1001, gid 0)** ห้ามใส่ `user: root` หรือ `privileged` กลับเข้าไป ถ้าเปลี่ยนจาก named volume เป็น bind mount ต้องให้ gid 0 เขียนได้
-- **เปลี่ยนรหัส `admin` ของ ICM หลังติดตั้ง** เพราะ log จะเตือน `Insecure default password used for user admin` แล้วใช้รหัสเดียวกันเป็น `ICM_PASS` ของ IPS
+- **เปลี่ยนรหัส `admin` ของ ICM หลังติดตั้ง** เพราะ log จะเตือน `Insecure default password used for user admin` แล้วใช้รหัสเดียวกันเป็น `ICM_PASS` ของ IPS (ดู [เปลี่ยนรหัส admin](#เปลี่ยนรหัส-admin-หลังติดตั้ง))
 - **Volume `quadient-data` ใช้ร่วมกับ `inspire-ips`** ห้ามใช้ `docker compose down -v` หรือ `docker volume prune` บน host ที่ใช้ร่วมกับ service อื่น
 - **ไฟล์ `.sh`, `.yaml`, `.env` ต้องเป็น LF** (กำหนดไว้ใน `.gitattributes`)
 
@@ -92,6 +92,27 @@ Started listening on port 30353
 ```
 
 ฝั่ง License Manager ตรวจด้วย `./check-license.sh` ในโปรเจ็ค `quadient-17-lm-0f73b823`
+
+## เปลี่ยนรหัส admin (หลังติดตั้ง)
+
+ICM สร้าง user `admin` พร้อมรหัสค่าเริ่มต้นตอน start ครั้งแรกเสมอ ต้องเปลี่ยนรหัสผ่าน ICM Administrator เพราะตั้งจาก env หรือ command line ไม่ได้ (ดูหมายเหตุด้านล่าง)
+
+1. เปิด Inspire Designer แล้วเข้า **ICM Administrator** (Windows)
+2. Connect ไปที่ `<host>:30353` ด้วย user `admin` และรหัสค่าเริ่มต้น (ตามคู่มือ Quadient)
+3. ไปที่ **Users → `admin` → Change Password** แล้วตั้งรหัสใหม่ตามนโยบายรหัสผ่านของ ICM
+4. ตรวจผล:
+
+   ```bash
+   docker compose logs inspire-icm | grep SET_USER_PASSWORD   # ต้องเห็น ...;O;OK
+   docker compose restart
+   docker compose logs --since 1m inspire-icm | grep Insecure  # ต้องไม่มีผลลัพธ์
+   ```
+
+5. เก็บรหัสไว้ใน password manager และใส่เป็น `ICM_PASS` ใน `inspire-ips.env` ของโปรเจ็ค IPS
+
+รหัสเก็บอยู่ใน DB จึงยังใช้ได้หลัง restart หรือ recreate container ตราบใดที่ไม่ลบ DB
+
+> **หมายเหตุ:** อย่าใส่ `-insertadminname`/`-insertadminpassword` ใน `ADD_PARAMS` หรือ `SECURED_PARAMS` เพราะ option นี้เป็นคำสั่งที่รันครั้งเดียวแล้วจบ ICM จะเพิ่ม user แล้ว exit โดยไม่เปิด server และถ้ามี user นั้นอยู่แล้ว (รวมถึง `admin`) จะ exit 1 ทำให้ container restart วนซ้ำ (ทดสอบกับ 17.0 SP8)
 
 ## ดูแลระบบ
 

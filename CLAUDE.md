@@ -33,7 +33,7 @@
 - `inspire-icm.env` มี license key และ `DB_PASS` — git-ignored ห้ามแสดงค่า, ใช้ `inspire-icm.env.example` เป็นแม่แบบ
 - ต้องเริ่ม `inspire-lm-0f73b823` และ DB ก่อน ICM; ห้ามแตะ/restart container LM จากโปรเจ็คนี้
 - Image รันเป็น non-root uid 1001 / gid 0 อยู่แล้ว — ห้ามใส่ `user: root` หรือ `privileged` กลับมา; ถ้าใช้ bind mount แทน volume ต้องให้ gid 0 เขียนได้
-- หลังติดตั้งต้องเปลี่ยนรหัส `admin` ของ ICM (log เตือน `Insecure default password used for user admin`) และให้ตรงกับ `ICM_PASS` ของ IPS
+- หลังติดตั้งต้องเปลี่ยนรหัส `admin` ผ่าน ICM Administrator (ขั้นตอนใน README) และให้ตรงกับ `ICM_PASS` ของ IPS — ห้ามใช้ `-insertadminname`/`-insertadminpassword` ใน `ADD_PARAMS`/`SECURED_PARAMS` (เป็น one-shot: insert แล้ว exit, ถ้ามี user แล้ว exit 1 → restart loop)
 - ไฟล์ `.sh`, `.yaml`, `.env` ต้องเป็น LF (บังคับด้วย `.gitattributes`)
 - Deploy ทดสอบ: host/user/path อยู่ใน `CLAUDE.local.md` (git-ignored) — host ใช้ร่วมกับ service อื่น (LM, sonarqube, pdf-editor); ห้ามใช้ `docker compose down -v` หรือ prune
 - CI: `.github/workflows/ci.yml` (yamllint, `docker compose config`, trivy config/secret scan) ต้องผ่านก่อน merge
