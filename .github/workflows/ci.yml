@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint YAML & validate compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: yamllint
+        run: |
+          pipx install yamllint
+          yamllint --strict .
+
+      - name: Validate compose files
+        run: |
+          # dummy values only — real inspire-icm.env is git-ignored
+          sed -e 's/^CX_LICENSE=$/CX_LICENSE=LS/' \
+              -e 's/^CX_LIC_SERVER=$/CX_LIC_SERVER=inspire-lm/' \
+              -e 's/^DB_TYPE=$/DB_TYPE=PostgreSQL/' \
+              -e 's/^DB_HOST=$/DB_HOST=postgres-db/' \
+              -e 's/^DB_PORT=$/DB_PORT=5432/' \
+              -e 's/^DB_NAME=$/DB_NAME=icm/' \
+              -e 's/^DB_USER=$/DB_USER=ci/' \
+              -e 's/^DB_PASS=$/DB_PASS=ci/' \
+              inspire-icm.env.example > inspire-icm.env
+          docker compose -f docker-compose.yaml config -q
+          docker compose -f docker-compose.test-db.yaml --env-file inspire-icm.env config -q
+
+      - name: Check env template has no values
+        run: |
+          if grep -nE '^[A-Z_]+=.+' inspire-icm.env.example; then
+            echo "::error file=inspire-icm.env.example::template must not contain values"
+            exit 1
+          fi
+
+  security:
+    name: Trivy config & secret scan
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_IMAGE: aquasec/trivy:0.77.0
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Misconfiguration scan (compose / IaC)
+        run: >
+          docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE"
+          config --exit-code 1 --severity HIGH,CRITICAL /src
+
+      - name: Secret scan
+        run: >
+          docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE"
+          fs --scanners secret --exit-code 1 /src

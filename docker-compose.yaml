@@ -1,0 +1,30 @@
+services:
+  inspire-icm:
+    image: localhost/inspire/icm:latest
+    container_name: inspire-icm
+    hostname: inspire-icm
+    ports:
+      - "30353:30353"
+    env_file:
+      - inspire-icm.env          # git-ignored; แม่แบบอยู่ที่ inspire-icm.env.example
+    volumes:
+      - quadient-data:/opt/Quadient/Inspire-Designer-data:rw
+    # ไม่ใช้ privileged; image รันเป็น uid 1001 (non-root) อยู่แล้ว
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    networks:
+      - quadientnet
+      - databasenet
+
+networks:
+  quadientnet:
+    name: quadientnet
+  databasenet:
+    name: databasenet
+    external: true
+
+volumes:
+  quadient-data:
+    driver: local
+    name: quadient-data
