@@ -5,8 +5,22 @@ services:
     hostname: inspire-icm
     ports:
       - "30353:30353"
+      # HTTP /isalive /isready /metrics (container 8080). Default: this host only;
+      # set ICM_HTTP_BIND=0.0.0.0 in .env for external monitoring (Prometheus)
+      - "${ICM_HTTP_BIND:-127.0.0.1}:${ICM_HTTP_PORT:-8091}:8080"
     env_file:
       - inspire-icm.env          # git-ignored; แม่แบบอยู่ที่ inspire-icm.env.example
+    environment:
+      # Extra ICM CLI flags (init-icm.sh appends ADD_PARAMS):
+      #   -enablehttpconnections  HTTP monitoring on 8080
+      #   -waitingtime 120        wait up to 120 s for License Manager at startup
+      ADD_PARAMS: "-enablehttpconnections -waitingtime 120"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/isready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     volumes:
       - quadient-data:/opt/Quadient/Inspire-Designer-data:rw
     # ไม่ใช้ privileged; image รันเป็น uid 1001 (non-root) อยู่แล้ว
@@ -20,6 +34,7 @@ services:
 networks:
   quadientnet:
     name: quadientnet
+    external: true   # created by quadient-17-lm-0f73b823
   databasenet:
     name: databasenet
     external: true
