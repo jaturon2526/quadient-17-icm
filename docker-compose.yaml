@@ -9,7 +9,7 @@ services:
       # set ICM_HTTP_BIND=0.0.0.0 in .env for external monitoring (Prometheus)
       - "${ICM_HTTP_BIND:-127.0.0.1}:${ICM_HTTP_PORT:-8091}:8080"
     env_file:
-      - inspire-icm.env          # git-ignored; แม่แบบอยู่ที่ inspire-icm.env.example
+      - .env                     # git-ignored; แม่แบบอยู่ที่ .env.example
     environment:
       # Extra ICM CLI flags (init-icm.sh appends ADD_PARAMS):
       #   -enablehttpconnections  HTTP monitoring on 8080

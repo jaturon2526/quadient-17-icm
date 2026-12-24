@@ -13,7 +13,7 @@ CI ตรวจ `yamllint`, `docker compose config` และ `trivy` (config + 
 
 ## ⚠️ ข้อควรระวัง
 
-- **`inspire-icm.env`** เก็บรหัส DB ห้ามนำขึ้น git และควรตั้ง `chmod 600` บน host ให้สร้างจาก `inspire-icm.env.example`
+- **`.env`** เก็บรหัส DB ห้ามนำขึ้น git และควรตั้ง `chmod 600` บน host ให้สร้างจาก `.env.example`
 - **ต้องมี License Manager และ DB** ICM รอ LM ได้นานสุด 120 วินาทีตอน start (`-waitingtime 120`) ห้าม restart หรือแตะ container LM จากโปรเจ็คนี้
 - **License อนุญาตให้รัน ICM ได้ครั้งละ 1 ตัว** ถ้ามี ICM ตัวที่สองต่อ LM เดียวกัน ตัวที่สองจะขึ้น `Number of licenses exceeded` แล้วปิดตัวเอง ต้องหยุดตัวหลักก่อนรันคำสั่งแบบครั้งเดียว (เช่น กู้รหัส admin)
 - **Container รันแบบ non-root (uid 1001, gid 0)** ห้ามใส่ `user: root` หรือ `privileged` กลับเข้าไป ถ้าเปลี่ยนจาก named volume เป็น bind mount ต้องให้ gid 0 เขียนได้
@@ -36,8 +36,8 @@ docker build -t localhost/inspire/icm:latest --pull --target icm \
 ## ตั้งค่าและรัน
 
 ```bash
-cp inspire-icm.env.example inspire-icm.env   # แล้วใส่ค่า (ไฟล์นี้ไม่อยู่ใน git)
-chmod 600 inspire-icm.env
+cp .env.example .env   # แล้วใส่ค่า (ไฟล์นี้ไม่อยู่ใน git)
+chmod 600 .env
 docker compose up -d
 docker compose logs -f inspire-icm
 ```
@@ -56,16 +56,16 @@ docker compose logs -f inspire-icm
 | 30353 | ICM server (Inspire Designer, IPS) |
 | 127.0.0.1:8091 | HTTP `/isalive` `/isready` `/metrics` (container 8080) ตั้ง `ICM_HTTP_BIND=0.0.0.0` / `ICM_HTTP_PORT` ใน `.env` ถ้าต้องให้ระบบ monitor ภายนอกเข้าถึง |
 
-`ADD_PARAMS` ใน `docker-compose.yaml` ส่ง `-enablehttpconnections -waitingtime 120` ให้ ICM (ค่านี้ทับ `ADD_PARAMS` ใน `inspire-icm.env`)
+`ADD_PARAMS` ใน `docker-compose.yaml` ส่ง `-enablehttpconnections -waitingtime 120` ให้ ICM (ค่านี้ทับ `ADD_PARAMS` ใน `.env`)
 
 ## Database
 
 ICM สร้างตาราง `VCS` เองตอน start ครั้งแรก แต่ database และ user ต้องมีอยู่ก่อน
 
-**DB สำหรับทดสอบ** สร้าง network `databasenet`, container `postgres-db` และ volume `icm-test-pgdata` โดยใช้ `DB_NAME`/`DB_USER`/`DB_PASS` จาก `inspire-icm.env`:
+**DB สำหรับทดสอบ** สร้าง network `databasenet`, container `postgres-db` และ volume `icm-test-pgdata` โดยใช้ `DB_NAME`/`DB_USER`/`DB_PASS` จาก `.env`:
 
 ```bash
-docker compose -p icm-test-db -f docker-compose.test-db.yaml --env-file inspire-icm.env up -d
+docker compose -p icm-test-db -f docker-compose.test-db.yaml up -d
 ```
 
 **ใช้ DB ที่มีอยู่แล้ว** สร้าง network ครั้งเดียว (`docker network create databasenet`) แล้วนำ container DB เข้ามาใน network นี้ หรือชี้ `DB_HOST` ไปที่ server ภายนอก ถ้าจะสร้างตารางเอง:
@@ -156,5 +156,5 @@ docker compose start inspire-icm
 | --- | --- |
 | `docker-compose.yaml` | service ICM (+ healthcheck `/isready`) |
 | `docker-compose.test-db.yaml` | PostgreSQL สำหรับทดสอบ |
-| `inspire-icm.env.example` | แม่แบบของ `inspire-icm.env` |
+| `.env.example` | แม่แบบของ `.env` |
 | `.github/workflows/ci.yml` | CI: yamllint, compose config, trivy |

@@ -23,7 +23,7 @@ jobs:
 
       - name: Validate compose files
         run: |
-          # dummy values only — real inspire-icm.env is git-ignored
+          # dummy values only — real .env is git-ignored
           sed -e 's/^CX_LICENSE=$/CX_LICENSE=LS/' \
               -e 's/^CX_LIC_SERVER=$/CX_LIC_SERVER=inspire-lm/' \
               -e 's/^DB_TYPE=$/DB_TYPE=PostgreSQL/' \
@@ -32,14 +32,14 @@ jobs:
               -e 's/^DB_NAME=$/DB_NAME=icm/' \
               -e 's/^DB_USER=$/DB_USER=ci/' \
               -e 's/^DB_PASS=$/DB_PASS=ci/' \
-              inspire-icm.env.example > inspire-icm.env
+              .env.example > .env
           docker compose -f docker-compose.yaml config -q
-          docker compose -f docker-compose.test-db.yaml --env-file inspire-icm.env config -q
+          docker compose -f docker-compose.test-db.yaml config -q
 
       - name: Check env template has no values
         run: |
-          if grep -nE '^[A-Z_]+=.+' inspire-icm.env.example; then
-            echo "::error file=inspire-icm.env.example::template must not contain values"
+          if grep -nE '^[A-Z_]+=.+' .env.example; then
+            echo "::error file=.env.example::template must not contain values"
             exit 1
           fi
 

@@ -1,14 +1,14 @@
 # Postgres สำหรับทดสอบเท่านั้น — สร้าง network databasenet + service postgres-db ให้ ICM ใช้
-# ใช้: docker compose -p icm-test-db -f docker-compose.test-db.yaml --env-file inspire-icm.env up -d
+# ใช้: docker compose -p icm-test-db -f docker-compose.test-db.yaml up -d
 services:
   postgres-db:
     image: postgres:16-alpine
     container_name: postgres-db
     hostname: postgres-db
     environment:
-      POSTGRES_DB: ${DB_NAME:?set DB_NAME in inspire-icm.env}
-      POSTGRES_USER: ${DB_USER:?set DB_USER in inspire-icm.env}
-      POSTGRES_PASSWORD: ${DB_PASS:?set DB_PASS in inspire-icm.env}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
+      POSTGRES_USER: ${DB_USER:?set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASS:?set DB_PASS in .env}
     volumes:
       - icm-test-pgdata:/var/lib/postgresql/data
     healthcheck:

@@ -25,14 +25,14 @@
 - License: ใช้ License Manager container `inspire-lm-0f73b823` (โปรเจ็ค `../quadient-17-lm-0f73b823`) ผ่าน network `quadientnet` (`CX_LIC_SERVER`)
 - คู่มือ Quadient 17.0 (PDF + HTML help ที่ grep ได้): `G:\Documents\Inspire Designer 17.0` (`help\InspireContentManager\en\ICMServerCommands.html`)
 - Database: PostgreSQL `DB_HOST=postgres-db` / `DB_NAME=icm` บน network ภายนอก `databasenet` (ต้องมีอยู่ก่อน) — ICM สร้างตาราง `VCS` เองตอน start ครั้งแรก ([README.md](README.md))
-- DB สำหรับทดสอบ: `docker compose -p icm-test-db -f docker-compose.test-db.yaml --env-file inspire-icm.env up -d` (สร้าง `databasenet` + `postgres-db` + volume `icm-test-pgdata`)
+- DB สำหรับทดสอบ: `docker compose -p icm-test-db -f docker-compose.test-db.yaml up -d` (สร้าง `databasenet` + `postgres-db` + volume `icm-test-pgdata`)
 - Volume `quadient-data` (`/opt/Quadient/Inspire-Designer-data`) ใช้ร่วมกับ `inspire-ips`
 - Deploy: `docker compose up -d` (systemd unit เดิมเลิกใช้แล้ว)
 - ตรวจสถานะ: log ต้องมี `Net license (<IP ของ LM>)`, `Connected to database.`, `Started listening on port 30353`; ฝั่ง LM ใช้ `../quadient-17-lm-0f73b823/check-license.sh`
 
 ## ข้อควรระวัง
 
-- `inspire-icm.env` มี license key และ `DB_PASS` — git-ignored ห้ามแสดงค่า, ใช้ `inspire-icm.env.example` เป็นแม่แบบ
+- `.env` มี license key และ `DB_PASS` — git-ignored ห้ามแสดงค่า, ใช้ `.env.example` เป็นแม่แบบ
 - ต้องเริ่ม `inspire-lm-0f73b823` และ DB ก่อน ICM; ห้ามแตะ/restart container LM จากโปรเจ็คนี้
 - License รัน ICM ได้ครั้งละ 1 ตัว (ตัวที่สอง: `Number of licenses exceeded` → shutdown) — ต้อง `docker compose stop` ก่อน `docker compose run` แบบ one-shot (เช่น กู้รหัสด้วย `-insertadminname`); `docker compose run` ผ่าน ssh ต้องใส่ `-T </dev/null` ไม่งั้นกิน stdin
 - Image รันเป็น non-root uid 1001 / gid 0 อยู่แล้ว — ห้ามใส่ `user: root` หรือ `privileged` กลับมา; ถ้าใช้ bind mount แทน volume ต้องให้ gid 0 เขียนได้
