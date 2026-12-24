@@ -26,15 +26,16 @@ jobs:
           # dummy values only — real .env is git-ignored
           sed -e 's/^CX_LICENSE=$/CX_LICENSE=LS/' \
               -e 's/^CX_LIC_SERVER=$/CX_LIC_SERVER=inspire-lm/' \
-              -e 's/^DB_TYPE=$/DB_TYPE=PostgreSQL/' \
-              -e 's/^DB_HOST=$/DB_HOST=postgres-db/' \
-              -e 's/^DB_PORT=$/DB_PORT=5432/' \
               -e 's/^DB_NAME=$/DB_NAME=icm/' \
               -e 's/^DB_USER=$/DB_USER=ci/' \
               -e 's/^DB_PASS=$/DB_PASS=ci/' \
+              -e 's/^ICM_USER=$/ICM_USER=icmadmin/' \
+              -e 's/^ICM_PASS=$/ICM_PASS=ci/' \
               .env.example > .env
-          docker compose -f docker-compose.yaml config -q
-          docker compose -f docker-compose.test-db.yaml config -q
+          docker compose config -q
+
+      - name: shellcheck
+        run: docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0 icm-init.sh
 
       - name: Check env template has no values
         run: |

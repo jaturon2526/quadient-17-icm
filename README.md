@@ -2,22 +2,24 @@
 
 [![CI](https://github.com/jaturon2526/quadient-17-icm/actions/workflows/ci.yml/badge.svg)](https://github.com/jaturon2526/quadient-17-icm/actions/workflows/ci.yml)
 
-Container ของ Quadient Inspire Content Manager 17.0 SP8 (UBI 10 minimal, non-root uid 1001) ที่เก็บข้อมูลใน PostgreSQL และรับ license จาก License Manager [`inspire-lm-0f73b823`](https://github.com/jaturon2526/quadient-17-lm-0f73b823)
-CI ตรวจ `yamllint`, `docker compose config` และ `trivy` (config + secret) ทุก push
+Container ของ Quadient Inspire Content Manager 17.0 SP8 (UBI 10 minimal, non-root uid 1001) พร้อม PostgreSQL ใน compose เดียวกัน สร้าง user admin ของ ICM ให้อัตโนมัติตอน start ครั้งแรกจากค่าใน `.env` และรับ license จาก License Manager [`inspire-lm-0f73b823`](https://github.com/jaturon2526/quadient-17-lm-0f73b823)
+CI ตรวจ `yamllint`, `shellcheck`, `docker compose config` และ `trivy` (config + secret) ทุก push
 
 ```text
  Designer / IPS ──30353──▶ inspire-icm ──quadientnet──▶ inspire-lm-0f73b823 (license 9961)
                                │
-                               └──databasenet──▶ postgres-db:5432 (DB icm, ตาราง VCS)
+                               └──databasenet──▶ postgres-db:5432 (volume icm-pgdata, ตาราง VCS)
+
+ docker compose up -d:  postgres-db (healthy) ─▶ icm-init (สร้าง ICM_USER แล้วจบ) ─▶ inspire-icm
 ```
 
 ## ⚠️ ข้อควรระวัง
 
-- **`.env`** เก็บรหัส DB ห้ามนำขึ้น git และควรตั้ง `chmod 600` บน host ให้สร้างจาก `.env.example`
-- **ต้องมี License Manager และ DB** ICM รอ LM ได้นานสุด 120 วินาทีตอน start (`-waitingtime 120`) ห้าม restart หรือแตะ container LM จากโปรเจ็คนี้
+- **`.env`** เก็บรหัส DB และรหัส ICM ห้ามนำขึ้น git และควรตั้ง `chmod 600` บน host ให้สร้างจาก `.env.example`
+- **ต้องมี License Manager** ICM รอ LM ได้นานสุด 120 วินาทีตอน start (`-waitingtime 120`) ห้าม restart หรือแตะ container LM จากโปรเจ็คนี้
 - **License อนุญาตให้รัน ICM ได้ครั้งละ 1 ตัว** ถ้ามี ICM ตัวที่สองต่อ LM เดียวกัน ตัวที่สองจะขึ้น `Number of licenses exceeded` แล้วปิดตัวเอง ต้องหยุดตัวหลักก่อนรันคำสั่งแบบครั้งเดียว (เช่น กู้รหัส admin)
 - **Container รันแบบ non-root (uid 1001, gid 0)** ห้ามใส่ `user: root` หรือ `privileged` กลับเข้าไป ถ้าเปลี่ยนจาก named volume เป็น bind mount ต้องให้ gid 0 เขียนได้
-- **เปลี่ยนรหัส `admin` ของ ICM หลังติดตั้ง** เพราะ log จะเตือน `Insecure default password used for user admin` แล้วใช้รหัสเดียวกันเป็น `ICM_PASS` ของ IPS (ดู [เปลี่ยนรหัส admin](#เปลี่ยนรหัส-admin-หลังติดตั้ง))
+- **ICM สร้าง `admin` / `pass` เองเสมอ** `icm-init` สร้าง admin คนใหม่ (`ICM_USER`) ให้ได้ แต่เปลี่ยนรหัส `admin` เดิมไม่ได้ ต้องปิดหรือเปลี่ยนรหัส `admin` ใน ICM Administrator หนึ่งครั้ง (ดู [user ของ ICM](#user-ของ-icm))
 - **Volume `quadient-data` ใช้ร่วมกับ `inspire-ips`** ห้ามใช้ `docker compose down -v` หรือ `docker volume prune` บน host ที่ใช้ร่วมกับ service อื่น
 - **ไฟล์ `.sh`, `.yaml`, `.env` ต้องเป็น LF** (กำหนดไว้ใน `.gitattributes`)
 
@@ -46,29 +48,33 @@ docker compose logs -f inspire-icm
 | --- | --- | --- |
 | `CX_LICENSE` | `LS` = License Manager, `CL` = cloud key | `LS` |
 | `CX_LIC_SERVER` | ชื่อ host ของ License Manager (หรือ activation key ถ้าเป็น `CL`) | `inspire-lm-0f73b823` |
-| `DB_TYPE` | `PostgreSQL`, `MicrosoftSQL`, `MySQL`, `Oracle`, `SQLAzure` | `PostgreSQL` |
-| `DB_HOST` / `DB_PORT` | DB server | `postgres-db` / `5432` |
-| `DB_NAME` | ชื่อ database | `icm` |
-| `DB_USER` / `DB_PASS` | user/รหัสของ DB | — |
+| `DB_NAME` | ชื่อ database (postgres-db สร้างให้ตอน start ครั้งแรก) | `icm` |
+| `DB_USER` / `DB_PASS` | user/รหัสของ PostgreSQL | — |
+| `ICM_USER` / `ICM_PASS` | admin ของ ICM ที่ `icm-init` สร้างตอน start ครั้งแรก ห้ามมีช่องว่าง ไม่ควรใช้ชื่อ `admin` และ IPS ใช้ค่าเดียวกัน | `icmadmin` |
+
+`DB_TYPE=PostgreSQL`, `DB_HOST=postgres-db` และ `DB_PORT=5432` กำหนดไว้ใน `docker-compose.yaml` แล้ว ถ้ารหัสมีเครื่องหมาย `$` ให้ครอบค่าใน `.env` ด้วย `'...'`
 
 | Host port | ใช้ทำอะไร |
 | --- | --- |
 | 30353 | ICM server (Inspire Designer, IPS) |
 | 127.0.0.1:8091 | HTTP `/isalive` `/isready` `/metrics` (container 8080) ตั้ง `ICM_HTTP_BIND=0.0.0.0` / `ICM_HTTP_PORT` ใน `.env` ถ้าต้องให้ระบบ monitor ภายนอกเข้าถึง |
 
-`ADD_PARAMS` ใน `docker-compose.yaml` ส่ง `-enablehttpconnections -waitingtime 120` ให้ ICM (ค่านี้ทับ `ADD_PARAMS` ใน `.env`)
+`ADD_PARAMS` ใน `docker-compose.yaml` ส่ง `-enablehttpconnections -waitingtime 120` ให้ ICM
 
 ## Database
 
-ICM สร้างตาราง `VCS` เองตอน start ครั้งแรก แต่ database และ user ต้องมีอยู่ก่อน
+Service `postgres-db` (postgres:16-alpine) อยู่ใน `docker-compose.yaml` เก็บข้อมูลใน volume `icm-pgdata` และเปิดให้เฉพาะ network `databasenet` (ไม่ publish port ออก host) ICM สร้างตาราง `VCS` เองตอน start ครั้งแรก
 
-**DB สำหรับทดสอบ** สร้าง network `databasenet`, container `postgres-db` และ volume `icm-test-pgdata` โดยใช้ `DB_NAME`/`DB_USER`/`DB_PASS` จาก `.env`:
+สำรองและกู้คืน:
 
 ```bash
-docker compose -p icm-test-db -f docker-compose.test-db.yaml up -d
+set -a; . ./.env; set +a
+mkdir -p backup && docker exec postgres-db pg_dump -U "$DB_USER" -d "$DB_NAME" | gzip > "backup/icm-$(date +%Y%m%d-%H%M%S).sql.gz"
+# กู้คืน (ICM ต้องหยุดก่อน): docker compose stop inspire-icm
+# zcat backup/<ไฟล์>.sql.gz | docker exec -i postgres-db psql -U "$DB_USER" -d "$DB_NAME"
 ```
 
-**ใช้ DB ที่มีอยู่แล้ว** สร้าง network ครั้งเดียว (`docker network create databasenet`) แล้วนำ container DB เข้ามาใน network นี้ หรือชี้ `DB_HOST` ไปที่ server ภายนอก ถ้าจะสร้างตารางเอง:
+ถ้าจะสร้างตารางเองบน DB อื่น:
 
 ```sql
 -- PostgreSQL
@@ -104,13 +110,28 @@ Started listening on port 30353
 
 ฝั่ง License Manager ตรวจด้วย `./check-license.sh` ในโปรเจ็ค `quadient-17-lm-0f73b823`
 
-## เปลี่ยนรหัส admin (หลังติดตั้ง)
+## User ของ ICM
 
-ICM สร้าง user `admin` พร้อมรหัสค่าเริ่มต้นตอน start ครั้งแรกเสมอ ต้องเปลี่ยนรหัสผ่าน ICM Administrator เพราะตั้งจาก env หรือ command line ไม่ได้ (ดูหมายเหตุด้านล่าง)
+### สร้าง admin อัตโนมัติตอน start ครั้งแรก (`icm-init`)
+
+`docker compose up -d` รัน service `icm-init` ([icm-init.sh](icm-init.sh)) ก่อน `inspire-icm` เสมอ โดย:
+
+1. อ่าน `ICM_PASS` จาก compose secret (`/run/secrets/icm_pass`) รหัสจึงไม่อยู่ใน env ของ container
+2. รัน ICM ด้วย `-insertadminname $ICM_USER -insertadminpassword ...` (ผ่าน `SECURED_PARAMS_FILE`) ICM สร้าง user แล้วปิดตัวเอง
+3. ถือว่าสำเร็จทั้งกรณี `<user> inserted.` และ `User '<user>' already exists` จากนั้นเขียน marker `quadient-data:/icm/.icm-init-<DB_NAME>-<ICM_USER>` ครั้งต่อไปจะข้ามขั้นตอนนี้ จึงไม่มี ICM ตัวที่สองมาแย่ง license ตอน `up` ซ้ำ
+4. ถ้าล้มเหลว เช่น รหัสไม่ผ่าน password policy `inspire-icm` จะไม่ start ดูสาเหตุได้ด้วย `docker compose logs icm-init`
+
+ดูผล: `docker compose logs icm-init | grep icm-init` ต้องเห็น `icm-init: user '<ICM_USER>' created`
+
+ถ้าต้องการรันใหม่ (เช่น เปลี่ยน `ICM_USER`) ให้ใช้ชื่อ user ใหม่ใน `.env` เพราะชื่อ marker อิงตาม user หรือลบ marker เดิมทิ้ง แล้ว `docker compose stop inspire-icm && docker compose up -d`
+
+### ปิดหรือเปลี่ยนรหัส `admin` เดิม (ครั้งเดียวหลังติดตั้ง)
+
+ICM สร้าง user `admin` พร้อมรหัสค่าเริ่มต้นตอน start ครั้งแรกเสมอ และ `-insertadminname` เปลี่ยนรหัส user ที่มีอยู่แล้วไม่ได้ ต้องทำผ่าน ICM Administrator:
 
 1. เปิด Inspire Designer แล้วเข้า **ICM Administrator** (Windows)
-2. Connect ไปที่ `<host>:30353` ด้วย user `admin` รหัสค่าเริ่มต้น `pass` (ตามคู่มือ ICM หัวข้อ Server Administration)
-3. ไปที่ **Users → `admin` → Change Password** แล้วตั้งรหัสใหม่ตามนโยบายรหัสผ่านของ ICM
+2. Connect ไปที่ `<host>:30353` ด้วย `ICM_USER` / `ICM_PASS` (หรือ `admin` / `pass` ซึ่งเป็นค่าเริ่มต้นตามคู่มือ ICM หัวข้อ Server Administration)
+3. ไปที่ **Users → `admin`** แล้ว **Change Password** (หรือปิดหรือลบ user ถ้าใช้ `ICM_USER` แทน)
 4. ตรวจผล:
 
    ```bash
@@ -119,7 +140,7 @@ ICM สร้าง user `admin` พร้อมรหัสค่าเริ�
    docker compose logs --since 1m inspire-icm | grep Insecure  # ต้องไม่มีผลลัพธ์
    ```
 
-5. เก็บรหัสไว้ใน password manager และใส่เป็น `ICM_PASS` ใน `inspire-ips.env` ของโปรเจ็ค IPS
+5. ใส่ `ICM_USER` / `ICM_PASS` ชุดเดียวกันใน env ของโปรเจ็ค IPS
 
 รหัสเก็บอยู่ใน DB จึงยังใช้ได้หลัง restart หรือ recreate container ตราบใดที่ไม่ลบ DB
 
@@ -139,7 +160,7 @@ docker compose start inspire-icm
 
 จากนั้น login ด้วย `tempadmin` แล้วตั้งรหัสใหม่ให้ `admin` จากนั้น login เป็น `admin` แล้วลบ `tempadmin` ทิ้ง รหัสต้องผ่านนโยบายในแท็บ Password and Account Policy
 
-> **หมายเหตุ:** อย่าใส่ `-insertadminname`/`-insertadminpassword` ใน `ADD_PARAMS` หรือ `SECURED_PARAMS` เพราะ option นี้เป็นคำสั่งที่รันครั้งเดียวแล้วจบ ICM จะเพิ่ม user แล้ว exit โดยไม่เปิด server และถ้ามี user นั้นอยู่แล้ว (รวมถึง `admin`) จะ exit 1 ทำให้ container restart วนซ้ำ (ทดสอบกับ 17.0 SP8)
+> **หมายเหตุ:** อย่าใส่ `-insertadminname`/`-insertadminpassword` ใน `ADD_PARAMS` หรือ `SECURED_PARAMS` ของ `inspire-icm` (ให้ใช้ `icm-init` แทน) เพราะ option นี้เป็นคำสั่งที่รันครั้งเดียวแล้วจบ ICM จะเพิ่ม user แล้ว exit โดยไม่เปิด server และถ้ามี user นั้นอยู่แล้ว (รวมถึง `admin`) จะ exit 1 ทำให้ container restart วนซ้ำ (ทดสอบกับ 17.0 SP8)
 
 ## ดูแลระบบ
 
@@ -148,13 +169,13 @@ docker compose start inspire-icm
 | หยุด / เริ่ม | `docker compose stop` / `docker compose start` |
 | อัปเดตหลัง build image ใหม่ | `docker compose up -d --force-recreate` |
 | ลบ container (เก็บข้อมูลไว้) | `docker compose down` |
-| ลบ DB ทดสอบ (เก็บข้อมูลไว้) | `docker compose -p icm-test-db -f docker-compose.test-db.yaml down` |
+| ดู log ของ init | `docker compose logs icm-init` |
 
 ## ไฟล์ในโปรเจ็ค
 
 | ไฟล์ | หน้าที่ |
 | --- | --- |
-| `docker-compose.yaml` | service ICM (+ healthcheck `/isready`) |
-| `docker-compose.test-db.yaml` | PostgreSQL สำหรับทดสอบ |
+| `docker-compose.yaml` | `postgres-db`, `icm-init`, `inspire-icm` (+ healthcheck `/isready`) |
+| `icm-init.sh` | สร้าง admin ของ ICM ตอน start ครั้งแรก (one-shot, idempotent) |
 | `.env.example` | แม่แบบของ `.env` |
-| `.github/workflows/ci.yml` | CI: yamllint, compose config, trivy |
+| `.github/workflows/ci.yml` | CI: yamllint, shellcheck, compose config, trivy |

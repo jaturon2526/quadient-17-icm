@@ -12,3 +12,6 @@ deprecated/
 
 # local-only Claude notes (internal hosts/users)
 CLAUDE.local.md
+
+# local DB dumps
+backup/

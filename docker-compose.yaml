@@ -1,6 +1,70 @@
+# Inspire Content Manager + PostgreSQL. All settings come from .env (git-ignored, template: .env.example)
+
+x-icm-env: &icm-env
+  CX_LICENSE: ${CX_LICENSE:-LS}
+  CX_LIC_SERVER: ${CX_LIC_SERVER:?set CX_LIC_SERVER in .env}
+  DB_TYPE: PostgreSQL
+  DB_HOST: postgres-db
+  DB_PORT: "5432"
+  DB_NAME: ${DB_NAME:?set DB_NAME in .env}
+  DB_USER: ${DB_USER:?set DB_USER in .env}
+  DB_PASS: ${DB_PASS:?set DB_PASS in .env}
+
+x-icm-common: &icm-common
+  image: localhost/inspire/icm:latest
+  volumes:
+    - quadient-data:/opt/Quadient/Inspire-Designer-data:rw
+  # image runs as uid 1001 (non-root); no privileged
+  security_opt:
+    - no-new-privileges:true
+  networks:
+    - quadientnet
+    - databasenet
+
 services:
+  postgres-db:
+    image: postgres:16-alpine
+    container_name: postgres-db
+    hostname: postgres-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
+      POSTGRES_USER: ${DB_USER:?set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASS:?set DB_PASS in .env}
+    volumes:
+      - icm-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    networks:
+      - databasenet
+
+  # One-shot: creates ICM admin user ICM_USER / ICM_PASS on first start, then exits.
+  # Skipped when the marker in quadient-data exists (see icm-init.sh).
+  icm-init:
+    <<: *icm-common
+    container_name: inspire-icm-init
+    entrypoint: ["/bin/bash", "/icm-init.sh"]
+    environment:
+      <<: *icm-env
+      ICM_USER: ${ICM_USER:?set ICM_USER in .env}
+      ADD_PARAMS: ""
+    secrets:
+      - icm_pass
+    volumes:
+      - quadient-data:/opt/Quadient/Inspire-Designer-data:rw
+      - ./icm-init.sh:/icm-init.sh:ro
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    restart: "no"
+
   inspire-icm:
-    image: localhost/inspire/icm:latest
+    <<: *icm-common
     container_name: inspire-icm
     hostname: inspire-icm
     ports:
@@ -8,9 +72,8 @@ services:
       # HTTP /isalive /isready /metrics (container 8080). Default: this host only;
       # set ICM_HTTP_BIND=0.0.0.0 in .env for external monitoring (Prometheus)
       - "${ICM_HTTP_BIND:-127.0.0.1}:${ICM_HTTP_PORT:-8091}:8080"
-    env_file:
-      - .env                     # git-ignored; แม่แบบอยู่ที่ .env.example
     environment:
+      <<: *icm-env
       # Extra ICM CLI flags (init-icm.sh appends ADD_PARAMS):
       #   -enablehttpconnections  HTTP monitoring on 8080
       #   -waitingtime 120        wait up to 120 s for License Manager at startup
@@ -21,25 +84,27 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
-    volumes:
-      - quadient-data:/opt/Quadient/Inspire-Designer-data:rw
-    # ไม่ใช้ privileged; image รันเป็น uid 1001 (non-root) อยู่แล้ว
-    security_opt:
-      - no-new-privileges:true
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      icm-init:
+        condition: service_completed_successfully
     restart: unless-stopped
-    networks:
-      - quadientnet
-      - databasenet
+
+secrets:
+  icm_pass:
+    environment: ICM_PASS   # from .env; mounted as /run/secrets/icm_pass (not in container env)
 
 networks:
   quadientnet:
     name: quadientnet
     external: true   # created by quadient-17-lm-0f73b823
   databasenet:
-    name: databasenet
-    external: true
+    name: databasenet   # also used by quadient-17-ips (external there)
 
 volumes:
   quadient-data:
     driver: local
     name: quadient-data
+  icm-pgdata:
+    name: icm-pgdata
