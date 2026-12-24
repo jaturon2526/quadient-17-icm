@@ -17,9 +17,9 @@
 
 ## บริบทโปรเจ็ค
 
-- Container `inspire-icm` รัน Quadient Inspire Content Manager 17.0 SP8 จาก image `localhost/inspire/icm:latest`
-- Build image จาก kit ของ Quadient ที่ `G:\quadient\docker` (บน host คัดลอกไว้ที่ `~/quadient-icm-build`):
-  `docker build -t localhost/inspire/icm:latest --pull --target icm --build-arg EULA_ACCEPTED=1 -f dockerfiles/Dockerfile content`
+- Container `inspire-icm` รัน Quadient Inspire Content Manager จาก image `localhost/inspire/icm:<version>-<revision>` (compose default `${ICM_IMAGE_TAG:-17.0.723.0-SP9}`)
+- Build: `./build-image.sh <InstallerPackage-InspireDesigner-*-Linux64.zip | kit dir> --accept-eula` — tag จาก `LABEL com.quadient.version/revision` ใน Dockerfile ของ Quadient; zip ล่าสุด `G:\docker-dev\InstallerPackage-InspireDesigner-17.0.723.0-SP9-Linux64.zip` (บน host: `~/quadient-icm-build/`)
+- Deployment kit: `deployment-kit/make-kit.sh [--with-image] [--with-db-dump F]` → `dist/*.tar.gz`; บน host ใหม่ `./install.sh --check` แล้ว `./install.sh`; compose ใช้ `name: quadient-17-icm` คงที่
 - HTTP monitoring: `ADD_PARAMS=-enablehttpconnections -waitingtime 120` (ใน compose), host `127.0.0.1:8091` → 8080, healthcheck `curl /isready`
 - Port `30353` (ICM server) — client เช่น Inspire Designer และ `quadient-17-ips` (`ICM_HOST=inspire-icm`, `ICM_PORT=30353`) เชื่อมเข้ามา
 - License: ใช้ License Manager container `inspire-lm-0f73b823` (โปรเจ็ค `../quadient-17-lm-0f73b823`) ผ่าน network `quadientnet` (`CX_LIC_SERVER`)
@@ -39,4 +39,4 @@
 - หลังติดตั้งต้องปิด/เปลี่ยนรหัส `admin` ผ่าน ICM Administrator (ขั้นตอนใน README); IPS ใช้ `ICM_USER`/`ICM_PASS` ชุดเดียวกัน — ห้ามใช้ `-insertadminname`/`-insertadminpassword` ใน `ADD_PARAMS`/`SECURED_PARAMS` ของ `inspire-icm` (ใช้ `icm-init`) (เป็น one-shot: insert แล้ว exit, ถ้ามี user แล้ว exit 1 → restart loop)
 - ไฟล์ `.sh`, `.yaml`, `.env` ต้องเป็น LF (บังคับด้วย `.gitattributes`)
 - Deploy ทดสอบ: host/user/path อยู่ใน `CLAUDE.local.md` (git-ignored) — host ใช้ร่วมกับ service อื่น (LM, sonarqube, pdf-editor); ห้ามใช้ `docker compose down -v` หรือ prune
-- CI: `.github/workflows/ci.yml` (yamllint, shellcheck `icm-init.sh`, `docker compose config`, trivy config/secret scan) ต้องผ่านก่อน merge
+- CI: `.github/workflows/ci.yml` (yamllint, shellcheck scripts, `docker compose config`, trivy config/secret scan) ต้องผ่านก่อน merge

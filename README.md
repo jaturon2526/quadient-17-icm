@@ -23,17 +23,23 @@ CI ตรวจ `yamllint`, `shellcheck`, `docker compose config` และ `tri
 - **Volume `quadient-data` ใช้ร่วมกับ `inspire-ips`** ห้ามใช้ `docker compose down -v` หรือ `docker volume prune` บน host ที่ใช้ร่วมกับ service อื่น
 - **ไฟล์ `.sh`, `.yaml`, `.env` ต้องเป็น LF** (กำหนดไว้ใน `.gitattributes`)
 
-## Build image
+## Build image (tag ตามเวอร์ชัน Quadient)
 
-Image ไม่อยู่ใน registry ต้อง build เองจาก build kit ของ Quadient (`dockerfiles/` และ `content/` ที่มี `Inspire-Designer-Linux64-17.0-SP8.rpm`):
+Image ไม่อยู่ใน registry ต้อง build จากไฟล์ติดตั้งของ Quadient (`InstallerPackage-InspireDesigner-<version>-Linux64.zip` ซึ่งมีทั้ง `docker/` build kit และ rpm):
 
 ```bash
-sed -i 's/\r$//' content/*.sh   # init script ต้องเป็น LF
-docker build -t localhost/inspire/icm:latest --pull --target icm \
-  --build-arg EULA_ACCEPTED=1 -f dockerfiles/Dockerfile content
+./build-image.sh InstallerPackage-InspireDesigner-17.0.723.0-SP9-Linux64.zip --accept-eula
+# -> localhost/inspire/icm:17.0.723.0-SP9 (+ :latest)
 ```
 
-> `EULA_ACCEPTED=1` = ยอมรับ EULA ของ Quadient
+- Tag มาจาก `LABEL com.quadient.version` และ `com.quadient.revision` ใน Dockerfile ของ Quadient ใน zip
+- ใช้โฟลเดอร์ kit ที่แตกไว้แล้วแทน zip ก็ได้ (ต้องมี `dockerfiles/Dockerfile` และ `content/installer/*.rpm`)
+- `--accept-eula` = ยอมรับ EULA ของ Quadient (`EULA.txt` ใน zip) ถ้าไม่ใส่ script จะไม่ build ให้
+- `docker-compose.yaml` ใช้ `localhost/inspire/icm:${ICM_IMAGE_TAG:-17.0.723.0-SP9}` ถ้าจะใช้เวอร์ชันอื่นหรือย้อนกลับ ให้ตั้ง `ICM_IMAGE_TAG` ใน `.env` แล้ว `docker compose up -d`
+
+> **อัปเกรดเวอร์ชัน:** ICM จะอัปเกรด storage ใน DB เมื่อ Designer เวอร์ชันใหม่ต่อเข้ามา หลังจากนั้นจะย้อนกลับไปใช้ ICM เวอร์ชันเก่าไม่ได้ (คู่มือหัวข้อ `-delayedstorageupgrade`) ต้อง dump DB ก่อนอัปเกรดเสมอ และ IPS กับ License Manager ควรเป็นเวอร์ชันที่ใช้ร่วมกันได้
+
+ติดตั้งบน host ใหม่หรือย้ายเครื่อง: ดู [deployment-kit/DEPLOY.md](deployment-kit/DEPLOY.md)
 
 ## ตั้งค่าและรัน
 
@@ -177,5 +183,7 @@ docker compose start inspire-icm
 | --- | --- |
 | `docker-compose.yaml` | `postgres-db`, `icm-init`, `inspire-icm` (+ healthcheck `/isready`) |
 | `icm-init.sh` | สร้าง admin ของ ICM ตอน start ครั้งแรก (one-shot, idempotent) |
+| `build-image.sh` | build image จาก zip ของ Quadient แล้ว tag ตามเวอร์ชัน |
+| `deployment-kit/` | `make-kit.sh` (สร้าง kit), `install.sh` (preflight + ติดตั้ง/อัปเกรด), `DEPLOY.md` |
 | `.env.example` | แม่แบบของ `.env` |
 | `.github/workflows/ci.yml` | CI: yamllint, shellcheck, compose config, trivy |

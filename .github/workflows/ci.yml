@@ -35,7 +35,9 @@ jobs:
           docker compose config -q
 
       - name: shellcheck
-        run: docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0 icm-init.sh
+        run: >
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
+          icm-init.sh build-image.sh deployment-kit/install.sh deployment-kit/make-kit.sh
 
       - name: Check env template has no values
         run: |

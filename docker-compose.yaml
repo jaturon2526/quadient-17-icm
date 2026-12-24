@@ -1,5 +1,8 @@
 # Inspire Content Manager + PostgreSQL. All settings come from .env (git-ignored, template: .env.example)
 
+# fixed project name: same containers/volumes whatever the folder is called (e.g. an extracted kit)
+name: quadient-17-icm
+
 x-icm-env: &icm-env
   CX_LICENSE: ${CX_LICENSE:-LS}
   CX_LIC_SERVER: ${CX_LIC_SERVER:?set CX_LIC_SERVER in .env}
@@ -11,7 +14,8 @@ x-icm-env: &icm-env
   DB_PASS: ${DB_PASS:?set DB_PASS in .env}
 
 x-icm-common: &icm-common
-  image: localhost/inspire/icm:latest
+  # tag = Quadient version from the build kit (build-image.sh); override with ICM_IMAGE_TAG in .env
+  image: localhost/inspire/icm:${ICM_IMAGE_TAG:-17.0.723.0-SP9}
   volumes:
     - quadient-data:/opt/Quadient/Inspire-Designer-data:rw
   # image runs as uid 1001 (non-root); no privileged
